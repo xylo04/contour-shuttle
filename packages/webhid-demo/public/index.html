@@ -1,40 +1,118 @@
-<!DOCTYPE >
+<!doctype html>
 <html lang="en">
 	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Shuttle WebHID demo</title>
+		<style>
+			body {
+				max-width: 720px;
+				margin: 2rem auto;
+				padding: 0 1rem;
+				font-family: system-ui, sans-serif;
+				line-height: 1.5;
+				color: #222;
+			}
+			button {
+				font: inherit;
+				padding: 0.4rem 0.8rem;
+				margin-right: 0.4rem;
+			}
+			#status {
+				min-height: 1.5em;
+			}
+			#visualizer {
+				max-width: 440px;
+				margin: 1.5rem auto;
+			}
+			#device-visual {
+				display: block;
+				width: 100%;
+				height: auto;
+			}
+			.device-button circle {
+				fill: #eee;
+				stroke: #555;
+				stroke-width: 2;
+			}
+			.device-button[data-pressed='true'] circle {
+				fill: #8bb9e8;
+			}
+			.device-button text {
+				fill: #222;
+				font-size: 15px;
+				font-weight: 600;
+				text-anchor: middle;
+				pointer-events: none;
+			}
+			.readouts {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 1rem;
+			}
+			.readout span {
+				font-weight: 600;
+			}
+			#log {
+				max-height: 16rem;
+				overflow: auto;
+				white-space: pre-wrap;
+				font: 0.9rem/1.45 ui-monospace, monospace;
+			}
+		</style>
 	</head>
 
 	<body>
-		<h1>Shuttle WebHID demo</h1>
+		<header>
+			<h1>Shuttle WebHID demo</h1>
+			<p>
+				A small example of using the <a href="https://www.npmjs.com/package/shuttle-webhid">shuttle-webhid</a>
+				library with a ShuttleXpress.
+			</p>
+		</header>
 
-		<p>
-			This is a demo of the
-			<a href="https://www.npmjs.com/package/shuttle-webhid">shuttle-webhid</a> library.<br />
-			Source code for this demo is available
-			<a href="https://github.com/nytamin/contour-shuttle/blob/master/packages/webhid-demo/src/app.ts">here</a>.
-		</p>
-		<h3>Getting started</h3>
-		<p>Requirements:</p>
-		<ul>
-			<li>Chrome &gt; 89 (enabled by default)</li>
-			<li>
-				Chrome &lt; 89: Go to <b>chrome://flags</b> and enable "Experimental Web Platform features", then restart your
-				browser
-			</li>
-		</ul>
-		<p>
-			<i
-				>Note: For linux, you need to ensure udev is setup with the correct device permissions for the hidraw driver.</i
-			>
-		</p>
-		<p>
-			<button href="#" id="consent-button">Select device</button>
-		</p>
-		<p>
-			<button href="#" id="close-button">Close device</button>
-		</p>
+		<main>
+			<section aria-labelledby="device-heading">
+				<h2 id="device-heading">Controller</h2>
+				<p id="status" role="status" aria-live="polite">No device connected.</p>
+				<p>Selected device: <span id="device-name">None</span></p>
+				<p>
+					<button type="button" id="consent-button">Select device</button>
+					<button type="button" id="close-button">Close device</button>
+				</p>
+			</section>
 
-		<div id="log" style="white-space: pre; background: #ffffff; border: 1px solid grey; font-family: monospace"></div>
+			<section id="visualizer" aria-labelledby="visualizer-heading" hidden>
+				<h2 id="visualizer-heading">ShuttleXpress</h2>
+				<p id="visualizer-status" role="status" aria-live="polite">Move a control to show its state.</p>
+				<svg id="device-visual" viewBox="0 0 480 464" role="img" aria-labelledby="svg-title svg-description">
+					<title id="svg-title">Live ShuttleXpress state</title>
+					<desc id="svg-description">Circular controller body with five buttons arranged in a half-circle around the shuttle wheel. The inner jog wheel and outer shuttle ring follow live input.</desc>
+					<circle cx="240" cy="232" r="220" fill="#fafafa" stroke="#777" stroke-width="2" />
+					<g class="device-button" id="button-0" data-pressed="false" aria-label="Button 1"><circle cx="81" cy="174" r="21" /><text x="81" y="179">1</text></g>
+					<g class="device-button" id="button-1" data-pressed="false" aria-label="Button 2"><circle cx="141" cy="90" r="21" /><text x="141" y="95">2</text></g>
+					<g class="device-button" id="button-2" data-pressed="false" aria-label="Button 3"><circle cx="240" cy="58" r="21" /><text x="240" y="63">3</text></g>
+					<g class="device-button" id="button-3" data-pressed="false" aria-label="Button 4"><circle cx="339" cy="90" r="21" /><text x="339" y="95">4</text></g>
+					<g class="device-button" id="button-4" data-pressed="false" aria-label="Button 5"><circle cx="399" cy="174" r="21" /><text x="399" y="179">5</text></g>
+					<circle cx="240" cy="232" r="112" fill="none" stroke="#b8b8b8" stroke-width="16" />
+					<g id="shuttle-indicator"><path d="M240 110 v18" stroke="#333" stroke-width="4" stroke-linecap="round" /></g>
+					<circle cx="240" cy="232" r="72" fill="#eee" stroke="#666" stroke-width="2" />
+					<g id="jog-indicator"><circle cx="240" cy="183" r="8" fill="#333" /></g>
+					<text x="240" y="238" text-anchor="middle" fill="#222" font-size="14">JOG</text>
+				</svg>
+				<div class="readouts">
+					<div class="readout"><span>Shuttle:</span> <output id="shuttle-value">—</output></div>
+					<div class="readout"><span>Jog:</span> <output id="jog-value">—</output></div>
+					<div class="readout"><span>Buttons:</span> <output id="buttons-value">—</output></div>
+				</div>
+				<p>The jog marker uses ten detents per turn (36° each), confirmed on a ShuttleXpress. Shuttle rotation is illustrative, not a physical angle measurement.</p>
+			</section>
+
+			<section aria-labelledby="log-heading">
+				<h2 id="log-heading">Event log</h2>
+				<pre id="log" aria-live="polite"></pre>
+			</section>
+		</main>
 
 		<script src="app.js" type="text/javascript"></script>
 	</body>
